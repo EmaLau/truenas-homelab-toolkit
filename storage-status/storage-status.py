@@ -328,25 +328,31 @@ def prom_escape(value):
     return str(value).replace("\\", "\\\\").replace("\n", "\\n").replace('"', '\\"')
 
 
-def prometheus(out):
-    """The same data as Prometheus metrics, for node_exporter's textfile collector."""
-    metrics = {}  # name -> (help, [(labels, value)])
+class Metrics:
+    """Prometheus gauges grouped by name: name -> (help, [(labels, value)])."""
 
-    def add(name, help_text, labels, value):
+    def __init__(self):
+        self.metrics = {}
+
+    def add(self, name, help_text, labels, value):
         if value is None:
             return
         if isinstance(value, bool):
             value = int(value)
-        metrics.setdefault(name, (help_text, []))[1].append((labels, value))
+        self.metrics.setdefault(name, (help_text, []))[1].append((labels, value))
 
-    add("generated_timestamp_seconds", "When the data was collected.", {}, out["generated_epoch"])
-    for section in SECTIONS:
-        add(
-            "section_ok",
-            "1 if the section was collected without errors.",
-            {"section": section},
-            section not in out["errors"],
-        )
+    def text(self):
+        lines = []
+        for name, (help_text, samples) in self.metrics.items():
+            full = f"storage_status_{name}"
+            lines += [f"# HELP {full} {help_text}", f"# TYPE {full} gauge"]
+            for labels, value in samples:
+                lab = ",".join(f'{k}="{prom_escape(v)}"' for k, v in labels.items())
+                lines.append(f"{full}{{{lab}}} {value}" if lab else f"{full} {value}")
+        return "\n".join(lines) + "\n"
+
+
+def _pool_metrics(add, out):
     for pool, p in out["pools"].items():
         lp = {"pool": pool}
         add("pool_size_bytes", "Pool size.", lp, p["size"])
@@ -372,6 +378,9 @@ def prometheus(out):
                     {**ld, "type": kind},
                     d[f"{kind}_errors"],
                 )
+
+
+def _cloud_metrics(add, out):
     for name, c in out["cloud"].items():
         lc = {"credential": name, "provider": c["provider"]}
         add("cloud_up", "1 if the cloud space could be read.", lc, c["status"] != "ERROR")
@@ -384,6 +393,9 @@ def prometheus(out):
             add("cloudsync_success", "1 if the last run of the cloud sync task succeeded.", lt, t["state"] == "SUCCESS")
             add("cloudsync_running", "1 while the cloud sync task is running.", lt, t["state"] == "RUNNING")
         add("cloudsync_finished_timestamp_seconds", "End of the last run of the cloud sync task.", lt, t["finished"])
+
+
+def _snapshot_metrics(add, out):
     for pool, value in out["snapshot_space"].items():
         add("snapshot_space_bytes", "Space used by snapshots in the pool.", {"pool": pool}, value)
     for ds, s in out["snapshots"].items():
@@ -392,14 +404,23 @@ def prometheus(out):
         add("snapshots_bytes", "Space used by the snapshots of the dataset.", ls, s["bytes"])
         add("snapshot_last_timestamp_seconds", "Creation time of the newest snapshot.", ls, s["last_epoch"])
 
-    lines = []
-    for name, (help_text, samples) in metrics.items():
-        full = f"storage_status_{name}"
-        lines += [f"# HELP {full} {help_text}", f"# TYPE {full} gauge"]
-        for labels, value in samples:
-            lab = ",".join(f'{k}="{prom_escape(v)}"' for k, v in labels.items())
-            lines.append(f"{full}{{{lab}}} {value}" if lab else f"{full} {value}")
-    return "\n".join(lines) + "\n"
+
+def prometheus(out):
+    """The same data as Prometheus metrics, for node_exporter's textfile collector."""
+    m = Metrics()
+    add = m.add
+    add("generated_timestamp_seconds", "When the data was collected.", {}, out["generated_epoch"])
+    for section in SECTIONS:
+        add(
+            "section_ok",
+            "1 if the section was collected without errors.",
+            {"section": section},
+            section not in out["errors"],
+        )
+    _pool_metrics(add, out)
+    _cloud_metrics(add, out)
+    _snapshot_metrics(add, out)
+    return m.text()
 
 
 def write_atomic(path, text):
