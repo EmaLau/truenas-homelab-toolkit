@@ -24,7 +24,15 @@ In order of priority.
 4. ~~**system-backup, generic version**~~ Done: `system-backup/`, with MariaDB/MySQL and a verify script that restores the databases. The original idea: a new script driven by a config file (pools, apps to archive, PostgreSQL containers to dump, retention), keeping the verified-backup ideas of the example: verified `config.save`, `pg_dump` checked with `pg_restore --list`, checksums, manifest, `.incomplete-*` folders.
 5. ~~**Installer helpers**: create the post-init script and cron jobs through the TrueNAS middleware instead of by hand.~~ Done (`install.sh`), with a warning on untested TrueNAS versions.
 
+## Planned
+
+1. **storage-status 2.1.1**: keep the last line of the rclone error (without tokens) instead of only its type, and exit with 1 when a cloud credential fails.
+2. **storage-status, faster**: duration of every section in the JSON file; cloud quota read every few hours and cached, with its date.
+3. **heartbeat**: example check that warns when the last successful `system-backup-verify.sh` is too old.
+
 ## Maybe later
+
+- **docker-cleanup**: keep the last N versions of each image, protect the ones in use, dry run by default.
 
 - ~~A single `toolkit.conf` shared by all scripts.~~ Done for the settings that are actually shared (notifications, Uptime Kuma address); each script keeps its own file for the rest.
 - ~~Tests for `storage-status` with recorded `midclt` outputs.~~ Done (`tests/storage-status-test.py`).
