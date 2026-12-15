@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- `system-backup-verify --restore`: the anonymous volumes of the throwaway database containers, which hold a copy of the restored database, are now removed with the containers (`docker rm -fv`).
+
 ## [2.1.0] — 2026-11-19
 
 What was needed to move a real homelab's nightly backup to `system-backup`.

@@ -24,7 +24,7 @@ CONTAINERS=()
 # shellcheck disable=SC2329  # called by the trap
 cleanup() {
     local c
-    for c in ${CONTAINERS[@]+"${CONTAINERS[@]}"}; do docker rm -f "$c" >/dev/null 2>&1; done
+    for c in ${CONTAINERS[@]+"${CONTAINERS[@]}"}; do docker rm -fv "$c" >/dev/null 2>&1; done
     rm -rf "$TMP"
 }
 trap cleanup EXIT
@@ -103,7 +103,7 @@ for D in "$B"/databases/pg-*.dump; do
     else
         bad "$NAME: restore into $PG_IMAGE failed"
     fi
-    docker rm -f "$C" >/dev/null 2>&1
+    docker rm -fv "$C" >/dev/null 2>&1
 done
 
 for D in "$B"/databases/mysql-*.sql.gz; do
@@ -122,7 +122,7 @@ for D in "$B"/databases/mysql-*.sql.gz; do
     else
         bad "$NAME: restore into $MYSQL_IMAGE failed"
     fi
-    docker rm -f "$C" >/dev/null 2>&1
+    docker rm -fv "$C" >/dev/null 2>&1
 done
 
 STATUS=OK; [ "$ERRORS" -eq 0 ] || STATUS=ERROR
